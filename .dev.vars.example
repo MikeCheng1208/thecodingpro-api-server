@@ -1,0 +1,5 @@
+# 複製成 .dev.vars 後填入本地開發用的值（.dev.vars 不會進版控）。
+# 管理者登入密碼，對應 POST /api/auth/login 的 password。
+ADMIN_PASSWORD=
+# 簽發與驗證登入 token 用的金鑰，請用夠長的隨機字串，例如 `openssl rand -hex 32`。
+JWT_SECRET=
