@@ -5,6 +5,7 @@
     "dev": "cf dev",
     "build": "cf build",
     "deploy": "cf deploy",
+    "deploy:ci": "cf deploy --prebuilt --force --secrets-file .secrets.ci",
     "typecheck": "cf workers types && tsc",
     "test": "node --test \"test/**/*.test.ts\""
   },

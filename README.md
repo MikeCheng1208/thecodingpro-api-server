@@ -148,6 +148,7 @@ cloudflare.config.ts    # Worker 與 bindings 設定
 | `npm run typecheck` | 重新產生 `Env` 型別並檢查型別 |
 | `npm run build` | 建置 |
 | `npm run deploy` | 用 `cf` CLI 部署到 Cloudflare |
+| `npm run deploy:ci` | 在 CI 或部署表單部署（先 `npm run build`，secret 從環境變數帶入） |
 | `npx hono routes` | 列出所有路由 |
 
 本專案用 `cf` CLI，不用 wrangler，也不要加 wrangler 設定檔。
@@ -161,6 +162,16 @@ cloudflare.config.ts    # Worker 與 bindings 設定
 3. 視前端網址把 `CORS_ORIGIN` 從 `*` 改成來源清單。
 
 準備好之後執行 `npm run deploy`。
+
+### 用 CI 或部署表單部署
+
+第一次部署就要帶著 secret，否則 D1 會先建好、部署卻因為缺 secret 中斷，下一次部署再建同名 D1 就會撞名失敗。用 `npm run deploy:ci` 可以一次部署成功：
+
+1. 建置指令填 `npm run build`，部署指令填 `npm run deploy:ci`。`deploy:ci` 帶了 `--prebuilt`，不會自己建置，所以一定要先建置。
+2. 新增兩個加密的環境變數 `ADMIN_PASSWORD`、`JWT_SECRET`。
+3. 按部署。
+
+`.secrets.ci` 只列 secret 的名稱、值是空的，可以進版控；部署時 `cf` 會用同名的環境變數蓋掉空值，只上傳檔案裡列的這兩個。`--force` 讓部署能蓋過在 Cloudflare 網頁上改過的 Worker 設定。**不要把真正的值寫進 `.secrets.ci`。**
 
 ## 設計文件
 
