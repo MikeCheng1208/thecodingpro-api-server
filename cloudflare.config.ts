@@ -16,7 +16,7 @@ export default defineConfig({
       JWT_SECRET: bindings.secret(),
       // 允許呼叫 API 的前端來源。'*' 是任何來源；要限制就改成來源清單，
       // 用逗號分隔，例如 'https://admin.example.com, http://localhost:3000'。
-      CORS_ORIGIN: bindings.text('*')
+      CORS_ORIGIN: bindings.text('https://thecodingpro-dashboard.1208966.workers.dev'),
     }
   }
 })
