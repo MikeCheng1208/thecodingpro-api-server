@@ -1,4 +1,5 @@
 import { sign } from 'hono/jwt'
+import { timingSafeEqual } from 'hono/utils/buffer'
 import type { Identity } from './factory.ts'
 import { ALL_PERMISSIONS, permissionsFromColumn, sortPermissions } from './permissions.ts'
 
@@ -14,6 +15,23 @@ export const ownerIdentity = (env: Env): Identity => ({
   level: null,
   permissions: new Set(ALL_PERMISSIONS)
 })
+
+// 擁有者沒有資料庫裡的 token_key，改用 JWT_SECRET 對目前的 Email 與密碼算 HMAC。
+// 環境變數裡的 Email 或密碼一改，算出來的值就不同，之前簽出去的擁有者 token 全部失效。
+// token 裡只放 HMAC 的結果，拿到 token 也推不回密碼。
+export async function ownerTokenKey(env: Env) {
+  const encoder = new TextEncoder()
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(env.JWT_SECRET),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  )
+  const message = encoder.encode(JSON.stringify(['owner-token', env.ADMIN_EMAIL, env.ADMIN_PASSWORD]))
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, message))
+  return Array.from(mac, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
 
 export type AdminRow = {
   member_id: number
@@ -50,7 +68,11 @@ export const adminIdentity = (row: AdminRow): Identity => ({
 
 // token 裡的 sub 是 'owner' 或 'admin:<會員 id>'。回傳 null 代表這個 token 不能用了。
 export async function identityOfToken(env: Env, payload: Record<string, unknown>) {
-  if (payload.sub === OWNER_SUBJECT) return ownerIdentity(env)
+  if (payload.sub === OWNER_SUBJECT) {
+    // key 對不上代表擁有者的 Email 或密碼改過。
+    if (typeof payload.key !== 'string') return null
+    return (await timingSafeEqual(payload.key, await ownerTokenKey(env))) ? ownerIdentity(env) : null
+  }
 
   const match = typeof payload.sub === 'string' ? ADMIN_SUBJECT.exec(payload.sub) : null
   if (!match) return null
@@ -61,10 +83,15 @@ export async function identityOfToken(env: Env, payload: Record<string, unknown>
   return adminIdentity(row)
 }
 
-export function issueToken(env: Env, subject: { role: 'owner' } | { role: 'admin'; memberId: number; key: string }) {
+export async function issueToken(
+  env: Env,
+  subject: { role: 'owner' } | { role: 'admin'; memberId: number; key: string }
+) {
   const now = Math.floor(Date.now() / 1000)
   const claims =
-    subject.role === 'owner' ? { sub: OWNER_SUBJECT } : { sub: `admin:${subject.memberId}`, key: subject.key }
+    subject.role === 'owner'
+      ? { sub: OWNER_SUBJECT, key: await ownerTokenKey(env) }
+      : { sub: `admin:${subject.memberId}`, key: subject.key }
   return sign({ ...claims, iat: now, exp: now + TOKEN_TTL_SECONDS }, env.JWT_SECRET, 'HS256')
 }
 

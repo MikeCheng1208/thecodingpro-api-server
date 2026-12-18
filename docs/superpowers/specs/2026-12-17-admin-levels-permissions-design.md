@@ -127,13 +127,13 @@ CREATE INDEX IF NOT EXISTS admins_level_id ON admins (level_id);
 
 token 仍是 JWT（HS256）、有效 7 天，內容多一個身分：
 
-- 擁有者：`{ sub: 'owner' }`
+- 擁有者：`{ sub: 'owner', key: HMAC-SHA256(JWT_SECRET, [ADMIN_EMAIL, ADMIN_PASSWORD]) }`（2026-12-18 補上 key，見下方第 2 步）
 - 管理員：`{ sub: 'admin:<memberId>', key: <token_key> }`
 
 每個請求的驗證流程：
 
 1. 驗簽章與期限，失敗回 401。
-2. 擁有者：直接通過，擁有全部權限，不查資料庫。
+2. 擁有者：用目前的 `ADMIN_EMAIL`、`ADMIN_PASSWORD` 重算 `key` 並比對，對不上（Email 或密碼改過）就回 401；對得上就擁有全部權限，不查資料庫。
 3. 管理員：用 `memberId` 查 `admins` 與該等級的權限（一次查詢）。查不到（已被拔除）或 `key` 對不上（密碼改過）就回 401；查到就把權限帶進這次請求。
 
 因為第 3 步每次都查，拔除、換等級、改等級的權限都是下一個請求就生效。
